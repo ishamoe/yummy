@@ -14,6 +14,7 @@ class _IngredientDraft {
   final TextEditingController metricUnit;
   final TextEditingController usAmount;
   final TextEditingController usUnit;
+  String category;
 
   _IngredientDraft({
     String nameEn = '',
@@ -23,6 +24,7 @@ class _IngredientDraft {
     String metricUnit = '',
     String usAmount = '',
     String usUnit = '',
+    this.category = 'other',
   })  : nameEn = TextEditingController(text: nameEn),
         nameFr = TextEditingController(text: nameFr),
         nameAr = TextEditingController(text: nameAr),
@@ -89,8 +91,15 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
   late final TextEditingController _prepTime;
   late final TextEditingController _cookTime;
   late final TextEditingController _servings;
+  late final TextEditingController _calories;
+  late final TextEditingController _proteinG;
+  late final TextEditingController _carbsG;
+  late final TextEditingController _fatG;
+  late final TextEditingController _fiberG;
+  late final TextEditingController _sugarG;
 
   late String _category;
+  late String _cuisine;
   late String _difficulty;
   late bool _isFeatured;
   late Set<String> _dietTags;
@@ -115,8 +124,28 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
     _prepTime = TextEditingController(text: '${e?.prepTimeMinutes ?? 10}');
     _cookTime = TextEditingController(text: '${e?.cookTimeMinutes ?? 20}');
     _servings = TextEditingController(text: '${e?.servings ?? 4}');
+    final nut = e?.nutrition;
+    _calories = TextEditingController(
+      text: (nut != null && nut.calories > 0) ? '${nut.calories}' : '',
+    );
+    _proteinG = TextEditingController(
+      text: (nut != null && nut.proteinG > 0) ? '${nut.proteinG}' : '',
+    );
+    _carbsG = TextEditingController(
+      text: (nut != null && nut.carbsG > 0) ? '${nut.carbsG}' : '',
+    );
+    _fatG = TextEditingController(
+      text: (nut != null && nut.fatG > 0) ? '${nut.fatG}' : '',
+    );
+    _fiberG = TextEditingController(
+      text: (nut != null && nut.fiberG > 0) ? '${nut.fiberG}' : '',
+    );
+    _sugarG = TextEditingController(
+      text: (nut != null && nut.sugarG > 0) ? '${nut.sugarG}' : '',
+    );
 
     _category = e?.category ?? 'dinner';
+    _cuisine = e?.cuisine ?? 'international';
     _difficulty = e?.difficulty ?? 'easy';
     _isFeatured = e?.isFeatured ?? false;
     _dietTags = Set<String>.from(e?.dietTags ?? const []);
@@ -132,6 +161,9 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
             metricUnit: ing.metricUnit,
             usAmount: ing.usAmount?.toString() ?? '',
             usUnit: ing.usUnit,
+            category: RecipeIngredient.allAisles.contains(ing.category)
+                ? ing.category
+                : 'other',
           ),
         );
       }
@@ -168,6 +200,12 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
     _prepTime.dispose();
     _cookTime.dispose();
     _servings.dispose();
+    _calories.dispose();
+    _proteinG.dispose();
+    _carbsG.dispose();
+    _fatG.dispose();
+    _fiberG.dispose();
+    _sugarG.dispose();
     for (final i in _ingredients) {
       i.dispose();
     }
@@ -232,6 +270,7 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
             metricUnit: d.metricUnit.text.trim(),
             usAmount: double.tryParse(d.usAmount.text.trim()),
             usUnit: d.usUnit.text.trim(),
+            category: d.category,
           ),
         )
         .toList();
@@ -250,8 +289,18 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
         )
         .toList();
 
+    final nutritionDraft = NutritionInfo(
+      calories: int.tryParse(_calories.text.trim()) ?? 0,
+      proteinG: double.tryParse(_proteinG.text.trim()) ?? 0,
+      carbsG: double.tryParse(_carbsG.text.trim()) ?? 0,
+      fatG: double.tryParse(_fatG.text.trim()) ?? 0,
+      fiberG: double.tryParse(_fiberG.text.trim()) ?? 0,
+      sugarG: double.tryParse(_sugarG.text.trim()) ?? 0,
+    );
+
+    final existing = widget.existing;
     final recipe = Recipe(
-      id: widget.existing?.id ?? '',
+      id: existing?.id ?? '',
       title: LocalizedText(
         en: _titleEn.text.trim(),
         fr: _titleFr.text.trim(),
@@ -265,15 +314,23 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
       imageUrl: _imageUrl.text.trim(),
       videoUrl: _videoUrl.text.trim(),
       category: _category,
+      cuisine: _cuisine,
       difficulty: _difficulty,
       dietTags: _dietTags.toList(),
+      tags: existing?.tags ?? const [],
       prepTimeMinutes: int.tryParse(_prepTime.text.trim()) ?? 10,
       cookTimeMinutes: int.tryParse(_cookTime.text.trim()) ?? 15,
       servings: int.tryParse(_servings.text.trim()) ?? 4,
       isFeatured: _isFeatured,
+      nutrition: nutritionDraft.hasData ? nutritionDraft : null,
+      ratingAvg: existing?.ratingAvg ?? 0,
+      ratingCount: existing?.ratingCount ?? 0,
+      viewCount: existing?.viewCount ?? 0,
+      cookCount: existing?.cookCount ?? 0,
+      favoriteCount: existing?.favoriteCount ?? 0,
       ingredients: parsedIngredients,
       steps: parsedSteps,
-      createdAt: widget.existing?.createdAt ?? DateTime.now(),
+      createdAt: existing?.createdAt ?? DateTime.now(),
     );
 
     setState(() => _saving = true);
@@ -425,6 +482,22 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _cuisine,
+              decoration: InputDecoration(labelText: s.t('cuisine')),
+              items: Recipe.allCuisines
+                  .map(
+                    (c) => DropdownMenuItem(
+                      value: c,
+                      child: Text(s.t('cuisine_$c')),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _cuisine = v);
+              },
+            ),
+            const SizedBox(height: 12),
             // Prep / Cook / Servings
             Row(
               children: [
@@ -463,6 +536,81 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
               onChanged: (v) => setState(() => _isFeatured = v),
             ),
             const SizedBox(height: 8),
+            Card(
+              child: ExpansionTile(
+                title: Text(
+                  s.t('nutrition_optional'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _calories,
+                          keyboardType: TextInputType.number,
+                          decoration:
+                              InputDecoration(labelText: '${s.t('calories')} (${s.t('kcal')})'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _proteinG,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(labelText: '${s.t('protein')} (g)'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _carbsG,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(labelText: '${s.t('carbs')} (g)'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _fatG,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(labelText: '${s.t('fat')} (g)'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _fiberG,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(labelText: '${s.t('fiber')} (g)'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _sugarG,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(labelText: '${s.t('sugar')} (g)'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             Text(
               s.t('dietary'),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
@@ -603,6 +751,24 @@ class _AdminRecipeFormScreenState extends State<AdminRecipeFormScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: _ingredients[i].category,
+                        decoration: InputDecoration(labelText: s.t('aisle')),
+                        items: RecipeIngredient.allAisles
+                            .map(
+                              (a) => DropdownMenuItem(
+                                value: a,
+                                child: Text(s.t('aisle_$a')),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() => _ingredients[i].category = v);
+                          }
+                        },
                       ),
                     ],
                   ),

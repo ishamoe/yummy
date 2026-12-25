@@ -24,6 +24,17 @@ class RecipeService {
         .map((snap) => snap.docs.map(Recipe.fromFirestore).toList());
   }
 
+  /// Forces a fresh server read (used by pull-to-refresh and error retry).
+  Future<List<Recipe>> fetchRecipesOnce({bool forceServer = false}) async {
+    if (!FirebaseBootstrap.isReady) {
+      return List<Recipe>.from(sampleRecipes);
+    }
+    final snap = await _recipesRef
+        .orderBy('createdAt', descending: true)
+        .get(GetOptions(source: forceServer ? Source.server : Source.serverAndCache));
+    return snap.docs.map(Recipe.fromFirestore).toList();
+  }
+
   Future<String> createRecipe(Recipe recipe) async {
     final doc = await _recipesRef.add(recipe.toFirestore());
     return doc.id;

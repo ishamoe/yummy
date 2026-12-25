@@ -122,6 +122,26 @@ class AppState extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Pull-to-refresh and error-retry handler backed by a real Firestore fetch.
+  Future<void> refreshRecipes() async {
+    if (!isFirebaseOnline) {
+      _recipesError = null;
+      notifyListeners();
+      return;
+    }
+    try {
+      final fresh = await _recipeService.fetchRecipesOnce(forceServer: true);
+      _allRecipes = fresh;
+      _recipesError = null;
+      _isLoadingRecipes = false;
+      notifyListeners();
+    } catch (e) {
+      _recipesError = e.toString();
+      _isLoadingRecipes = false;
+      notifyListeners();
+    }
+  }
+
   // --- Preferences ---
 
   Future<void> setLocaleCode(String code) async {

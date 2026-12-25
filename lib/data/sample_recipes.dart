@@ -1,8 +1,8 @@
 import '../models/recipe.dart';
 
-/// Rich starter recipes with English, French, and Arabic translations.
-/// Used in Demo Mode before Firebase is connected, and can be uploaded
-/// to Firestore in one tap from the Admin Dashboard.
+/// Rich starter recipes with English, French, and Arabic translations,
+/// cuisines, nutrition info (per serving), and grocery aisle categories.
+/// Used in Demo Mode and can be uploaded to Firestore from Admin Dashboard.
 final List<Recipe> sampleRecipes = [
   Recipe(
     id: 'demo_chicken_tajine',
@@ -19,12 +19,26 @@ final List<Recipe> sampleRecipes = [
     imageUrl:
         'https://images.unsplash.com/photo-1541518763669-27fef04b14ea?auto=format&fit=crop&w=1000&q=80',
     category: 'moroccan',
+    cuisine: 'moroccan',
     difficulty: 'medium',
     dietTags: const ['halal', 'gluten_free', 'dairy_free'],
     prepTimeMinutes: 15,
     cookTimeMinutes: 45,
     servings: 4,
     isFeatured: true,
+    nutrition: const NutritionInfo(
+      calories: 420,
+      proteinG: 36,
+      carbsG: 14,
+      fatG: 24,
+      fiberG: 3.5,
+      sugarG: 4,
+    ),
+    ratingAvg: 4.9,
+    ratingCount: 42,
+    viewCount: 310,
+    cookCount: 84,
+    favoriteCount: 95,
     createdAt: DateTime(2026, 1, 10),
     ingredients: const [
       RecipeIngredient(
@@ -33,11 +47,13 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 1.75,
         usUnit: 'lb',
+        category: 'meat',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'onions, thinly sliced', fr: 'oignons émincés', ar: 'بصل مقطع شرائح'),
         metricAmount: 2,
         usAmount: 2,
+        category: 'produce',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'green olives', fr: 'olives vertes', ar: 'زيتون أخضر'),
@@ -45,11 +61,13 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 0.75,
         usUnit: 'cup',
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'preserved lemon', fr: 'citron confit', ar: 'حامض مصير'),
         metricAmount: 1,
         usAmount: 1,
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'olive oil', fr: 'huile d\'olive', ar: 'زيت زيتون'),
@@ -57,6 +75,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'ml',
         usAmount: 3,
         usUnit: 'tbsp',
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'ginger, turmeric & saffron mix', fr: 'gingembre, curcuma & safran', ar: 'زنجبيل وكركم وزعفران'),
@@ -64,40 +83,49 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'tsp',
         usAmount: 2,
         usUnit: 'tsp',
+        category: 'spices',
       ),
     ],
     steps: const [
       RecipeStep(
+        title: LocalizedText(en: 'Marinate chicken', fr: 'Mariner le poulet', ar: 'تتبيل الدجاج'),
         instruction: LocalizedText(
           en: 'Mix the olive oil, garlic, ginger, turmeric, saffron, salt, and pepper in a bowl. Coat the chicken pieces well.',
           fr: 'Mélangez l\'huile d\'olive, l\'ail, le gingembre, le curcuma, le safran, le sel et le poivre. Enrobez le poulet.',
           ar: 'اخلط زيت الزيتون مع التوابل والثوم والملح وتبل قطع الدجاج جيداً.',
         ),
         timerMinutes: 5,
+        timerLabel: 'Rest marinade',
       ),
       RecipeStep(
+        title: LocalizedText(en: 'Layer onions & chicken', fr: 'Disposer dans le tajine', ar: 'ترتيب الطاجين'),
         instruction: LocalizedText(
           en: 'Heat the tajine (or deep skillet) over medium heat. Arrange the sliced onions at the bottom and place the chicken on top.',
           fr: 'Chauffez le tajine à feu moyen. Disposez les oignons émincés au fond puis ajoutez le poulet.',
           ar: 'ضع البصل في قاع الطاجين على نار متوسطة ثم رتب قطع الدجاج فوقه.',
         ),
         timerMinutes: 5,
+        timerLabel: 'Soften onions',
       ),
       RecipeStep(
+        title: LocalizedText(en: 'Simmer slowly', fr: 'Mijoter doucement', ar: 'الطهي على نار هادئة'),
         instruction: LocalizedText(
           en: 'Add half a cup of water, cover, and simmer gently until the chicken is very tender and the sauce thickens.',
           fr: 'Ajoutez un demi-verre d\'eau, couvrez et laissez mijoter doucement jusqu\'à ce que le poulet soit fondant.',
           ar: 'أضف نصف كوب ماء، غط الطاجين واتركه يطهى على نار هادئة حتى ينضج الدجاج.',
         ),
         timerMinutes: 35,
+        timerLabel: 'Simmer tajine',
       ),
       RecipeStep(
+        title: LocalizedText(en: 'Finish with olives', fr: 'Ajouter olives & citron', ar: 'إضافة الزيتون والحامض'),
         instruction: LocalizedText(
           en: 'Top with green olives and preserved lemon wedges. Simmer uncovered for 5 minutes and serve hot with warm bread.',
           fr: 'Ajoutez les olives vertes et le citron confit. Laissez mijoter 5 minutes à découvert et servez chaud.',
           ar: 'أضف الزيتون الأخضر وشرائح الحامض المصير واتركه 5 دقائق ثم قدمه ساخناً مع الخبز.',
         ),
         timerMinutes: 5,
+        timerLabel: 'Reduce sauce',
       ),
     ],
   ),
@@ -116,12 +144,26 @@ final List<Recipe> sampleRecipes = [
     imageUrl:
         'https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?auto=format&fit=crop&w=1000&q=80',
     category: 'dinner',
+    cuisine: 'italian',
     difficulty: 'easy',
     dietTags: const ['vegetarian', 'halal'],
     prepTimeMinutes: 5,
     cookTimeMinutes: 15,
     servings: 2,
     isFeatured: false,
+    nutrition: const NutritionInfo(
+      calories: 640,
+      proteinG: 22,
+      carbsG: 68,
+      fatG: 31,
+      fiberG: 3,
+      sugarG: 4,
+    ),
+    ratingAvg: 4.8,
+    ratingCount: 28,
+    viewCount: 245,
+    cookCount: 62,
+    favoriteCount: 70,
     createdAt: DateTime(2026, 1, 9),
     ingredients: const [
       RecipeIngredient(
@@ -130,6 +172,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 9,
         usUnit: 'oz',
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'unsalted butter', fr: 'beurre doux', ar: 'زبدة'),
@@ -137,11 +180,13 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 3,
         usUnit: 'tbsp',
+        category: 'dairy',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'garlic cloves, minced', fr: 'gousses d\'ail hachées', ar: 'فصوص ثوم مفرومة'),
         metricAmount: 4,
         usAmount: 4,
+        category: 'produce',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'heavy cream', fr: 'crème liquide', ar: 'كريمة الطبخ'),
@@ -149,6 +194,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'ml',
         usAmount: 0.75,
         usUnit: 'cup',
+        category: 'dairy',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'grated parmesan cheese', fr: 'parmesan râpé', ar: 'جبن بارميزان مبشور'),
@@ -156,32 +202,39 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 0.5,
         usUnit: 'cup',
+        category: 'dairy',
       ),
     ],
     steps: const [
       RecipeStep(
+        title: LocalizedText(en: 'Boil pasta', fr: 'Cuire les pâtes', ar: 'سلق المعكرونة'),
         instruction: LocalizedText(
           en: 'Boil the pasta in salted water until al dente. Reserve half a cup of pasta water before draining.',
           fr: 'Faites cuire les pâtes al dente dans l\'eau salée. Gardez un demi-verre d\'eau de cuisson.',
           ar: 'اسلق المعكرونة في ماء مملح حتى تنضج، واحتفظ بنصف كوب من ماء السلق.',
         ),
         timerMinutes: 10,
+        timerLabel: 'Boil pasta',
       ),
       RecipeStep(
+        title: LocalizedText(en: 'Sauté garlic', fr: 'Faire revenir l\'ail', ar: 'تحمير الثوم'),
         instruction: LocalizedText(
           en: 'Melt butter in a large pan over medium heat. Sauté minced garlic until fragrant (do not brown).',
           fr: 'Faites fondre le beurre et faites revenir l\'ail haché jusqu\'à ce qu\'il soit parfumé.',
           ar: 'ذوب الزبدة في مقلاة وأضف الثوم المفروم حتى تفوح رائحته دون أن يحترق.',
         ),
         timerMinutes: 2,
+        timerLabel: 'Garlic butter',
       ),
       RecipeStep(
+        title: LocalizedText(en: 'Finish sauce', fr: 'Lier la sauce', ar: 'تحضير الصلصة'),
         instruction: LocalizedText(
           en: 'Pour in the cream and simmer gently. Whisk in parmesan until smooth, then toss with pasta and splash of pasta water.',
           fr: 'Versez la crème, ajoutez le parmesan et mélangez avec les pâtes et un peu d\'eau de cuisson.',
           ar: 'أضف الكريمة والجبن وحرك حتى تتماسك الصلصة ثم أضف المعكرونة وقدمها فوراً.',
         ),
         timerMinutes: 3,
+        timerLabel: 'Simmer sauce',
       ),
     ],
   ),
@@ -200,12 +253,26 @@ final List<Recipe> sampleRecipes = [
     imageUrl:
         'https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=1000&q=80',
     category: 'breakfast',
+    cuisine: 'american',
     difficulty: 'easy',
     dietTags: const ['vegetarian', 'halal'],
     prepTimeMinutes: 10,
     cookTimeMinutes: 10,
     servings: 3,
     isFeatured: false,
+    nutrition: const NutritionInfo(
+      calories: 340,
+      proteinG: 10,
+      carbsG: 56,
+      fatG: 8,
+      fiberG: 2,
+      sugarG: 14,
+    ),
+    ratingAvg: 4.7,
+    ratingCount: 19,
+    viewCount: 180,
+    cookCount: 44,
+    favoriteCount: 51,
     createdAt: DateTime(2026, 1, 8),
     ingredients: const [
       RecipeIngredient(
@@ -214,6 +281,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 1.5,
         usUnit: 'cup',
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'milk', fr: 'lait', ar: 'حليب'),
@@ -221,11 +289,13 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'ml',
         usAmount: 1,
         usUnit: 'cup',
+        category: 'dairy',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'large egg', fr: 'œuf', ar: 'بيضة'),
         metricAmount: 1,
         usAmount: 1,
+        category: 'dairy',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'baking powder', fr: 'levure chimique', ar: 'خميرة الحلويات'),
@@ -233,6 +303,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'tsp',
         usAmount: 2,
         usUnit: 'tsp',
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'sugar', fr: 'sucre', ar: 'سكر'),
@@ -240,6 +311,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 2,
         usUnit: 'tbsp',
+        category: 'pantry',
       ),
     ],
     steps: const [
@@ -264,6 +336,7 @@ final List<Recipe> sampleRecipes = [
           ar: 'اطه الخليط على نار هادئة واقلب البانكيك عند ظهور الفقاعات حتى يتحمر.',
         ),
         timerMinutes: 3,
+        timerLabel: 'Cook pancake side',
       ),
     ],
   ),
@@ -282,12 +355,26 @@ final List<Recipe> sampleRecipes = [
     imageUrl:
         'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1000&q=80',
     category: 'lunch',
+    cuisine: 'mediterranean',
     difficulty: 'easy',
     dietTags: const ['vegan', 'vegetarian', 'gluten_free', 'dairy_free', 'halal'],
     prepTimeMinutes: 10,
     cookTimeMinutes: 12,
     servings: 2,
     isFeatured: false,
+    nutrition: const NutritionInfo(
+      calories: 380,
+      proteinG: 13,
+      carbsG: 41,
+      fatG: 19,
+      fiberG: 11,
+      sugarG: 7,
+    ),
+    ratingAvg: 4.8,
+    ratingCount: 15,
+    viewCount: 150,
+    cookCount: 38,
+    favoriteCount: 44,
     createdAt: DateTime(2026, 1, 7),
     ingredients: const [
       RecipeIngredient(
@@ -296,11 +383,13 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 1.5,
         usUnit: 'cup',
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'ripe avocado, sliced', fr: 'avocat mûr', ar: 'أفوكادو مقطع'),
         metricAmount: 1,
         usAmount: 1,
+        category: 'produce',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'cherry tomatoes, halved', fr: 'tomates cerises', ar: 'طماطم كرزية'),
@@ -308,11 +397,13 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 1,
         usUnit: 'cup',
+        category: 'produce',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'cucumber, diced', fr: 'concombre en dés', ar: 'خيار مقطع'),
         metricAmount: 1,
         usAmount: 1,
+        category: 'produce',
       ),
     ],
     steps: const [
@@ -323,6 +414,7 @@ final List<Recipe> sampleRecipes = [
           ar: 'قلب الحمص مع زيت الزيتون والكمون والبابريكا وحمصه في مقلاة حتى يصبح مقرمشاً.',
         ),
         timerMinutes: 10,
+        timerLabel: 'Roast chickpeas',
       ),
       RecipeStep(
         instruction: LocalizedText(
@@ -348,12 +440,26 @@ final List<Recipe> sampleRecipes = [
     imageUrl:
         'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=1000&q=80',
     category: 'dessert',
+    cuisine: 'french',
     difficulty: 'easy',
     dietTags: const ['vegetarian', 'halal'],
     prepTimeMinutes: 3,
     cookTimeMinutes: 2,
     servings: 1,
     isFeatured: false,
+    nutrition: const NutritionInfo(
+      calories: 410,
+      proteinG: 8,
+      carbsG: 54,
+      fatG: 18,
+      fiberG: 5,
+      sugarG: 29,
+    ),
+    ratingAvg: 4.9,
+    ratingCount: 33,
+    viewCount: 270,
+    cookCount: 79,
+    favoriteCount: 88,
     createdAt: DateTime(2026, 1, 6),
     ingredients: const [
       RecipeIngredient(
@@ -362,6 +468,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 3,
         usUnit: 'tbsp',
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'cocoa powder', fr: 'cacao en poudre', ar: 'كاكاو بودرة'),
@@ -369,6 +476,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 2,
         usUnit: 'tbsp',
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'sugar', fr: 'sucre', ar: 'سكر'),
@@ -376,6 +484,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 2,
         usUnit: 'tbsp',
+        category: 'pantry',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'milk', fr: 'lait', ar: 'حليب'),
@@ -383,11 +492,13 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'ml',
         usAmount: 3,
         usUnit: 'tbsp',
+        category: 'dairy',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'dark chocolate squares', fr: 'carrés de chocolat noir', ar: 'مكعبات شوكولاتة داكنة'),
         metricAmount: 2,
         usAmount: 2,
+        category: 'pantry',
       ),
     ],
     steps: const [
@@ -412,6 +523,7 @@ final List<Recipe> sampleRecipes = [
           ar: 'أدخله الميكروويف لمدة 60 إلى 75 ثانية واتركه يبرد دقيقة قبل التقديم.',
         ),
         timerMinutes: 1,
+        timerLabel: 'Cool slightly',
       ),
     ],
   ),
@@ -430,12 +542,26 @@ final List<Recipe> sampleRecipes = [
     imageUrl:
         'https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&w=1000&q=80',
     category: 'drink',
+    cuisine: 'moroccan',
     difficulty: 'easy',
     dietTags: const ['vegan', 'vegetarian', 'gluten_free', 'dairy_free', 'halal'],
     prepTimeMinutes: 5,
     cookTimeMinutes: 8,
     servings: 4,
     isFeatured: false,
+    nutrition: const NutritionInfo(
+      calories: 38,
+      proteinG: 0,
+      carbsG: 9,
+      fatG: 0,
+      fiberG: 0,
+      sugarG: 9,
+    ),
+    ratingAvg: 5.0,
+    ratingCount: 37,
+    viewCount: 220,
+    cookCount: 68,
+    favoriteCount: 74,
     createdAt: DateTime(2026, 1, 5),
     ingredients: const [
       RecipeIngredient(
@@ -444,11 +570,13 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'tsp',
         usAmount: 2,
         usUnit: 'tsp',
+        category: 'beverages',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'fresh mint bunch', fr: 'bouquet de menthe fraîche', ar: 'ربطة نعناع طازج'),
         metricAmount: 1,
         usAmount: 1,
+        category: 'produce',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'boiling water', fr: 'eau bouillante', ar: 'ماء مغلي'),
@@ -456,6 +584,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'ml',
         usAmount: 3,
         usUnit: 'cup',
+        category: 'beverages',
       ),
       RecipeIngredient(
         name: LocalizedText(en: 'sugar (to taste)', fr: 'sucre (selon goût)', ar: 'سكر حسب الذوق'),
@@ -463,6 +592,7 @@ final List<Recipe> sampleRecipes = [
         metricUnit: 'g',
         usAmount: 3,
         usUnit: 'tbsp',
+        category: 'pantry',
       ),
     ],
     steps: const [
@@ -480,6 +610,7 @@ final List<Recipe> sampleRecipes = [
           ar: 'أضف باقي الماء المغلي والسكر والنعناع واتركه يغلي قليلاً على نار هادئة.',
         ),
         timerMinutes: 4,
+        timerLabel: 'Steep mint tea',
       ),
       RecipeStep(
         instruction: LocalizedText(

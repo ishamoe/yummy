@@ -133,6 +133,9 @@ jobs:
       - name: Generate app launcher icons
         run: dart run flutter_launcher_icons
 
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos
+
       - name: Run unit tests
         run: flutter test
 

@@ -48,11 +48,40 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: state.isLoadingRecipes
             ? const Center(child: CircularProgressIndicator())
-            : RefreshIndicator(
-                onRefresh: () async {
-                  await Future<void>.delayed(const Duration(milliseconds: 350));
-                },
-                child: CustomScrollView(
+            : state.recipesError != null && all.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.cloud_off_rounded,
+                            size: 56,
+                            color: Colors.grey.withValues(alpha: 0.55),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            s.t('error_loading'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: state.refreshRecipes,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: Text(s.t('retry')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: state.refreshRecipes,
+                    child: CustomScrollView(
                   slivers: [
                     SliverToBoxAdapter(
                       child: Padding(

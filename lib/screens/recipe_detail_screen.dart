@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/l10n/app_strings.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/unit_converter.dart';
 import '../models/recipe.dart';
 import '../providers/app_state.dart';
 import 'cooking_mode_screen.dart';
@@ -20,6 +21,8 @@ class RecipeDetailScreen extends StatefulWidget {
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   late int _servings;
   final Set<int> _checkedIngredients = {};
+  final Map<int, String> _unitOverrides = {};
+  bool _showFullRecipeNutrition = false;
 
   @override
   void initState() {
@@ -33,6 +36,96 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _showUnitConverterSheet(
+    BuildContext context,
+    int index,
+    RecipeIngredient ingredient,
+    bool useMetric,
+    double scaleFactor,
+  ) async {
+    final s = AppStrings.of(context);
+    final state = context.read<AppState>();
+    final qty = ingredient.resolveQuantity(
+      useMetric: useMetric,
+      scaleFactor: scaleFactor,
+    );
+    if (qty == null || qty.unit.isEmpty) return;
+
+    final options = UnitConverter.compatibleUnits(qty.unit);
+    if (options.isEmpty) return;
+
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${s.t('convert_unit')} — ${ingredient.name.forLocale(state.localeCode)}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(s.t('default_unit')),
+                    selected: !_unitOverrides.containsKey(index),
+                    selectedColor: AppTheme.primary,
+                    labelStyle: TextStyle(
+                      color: !_unitOverrides.containsKey(index)
+                          ? Colors.white
+                          : null,
+                    ),
+                    onSelected: (_) => Navigator.of(ctx).pop(''),
+                  ),
+                  for (final unit in options)
+                    ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(
+                        _formatConvertedChip(
+                          ingredient,
+                          useMetric,
+                          scaleFactor,
+                          unit,
+                        ),
+                      ),
+                      selected: _unitOverrides[index] == unit,
+                      selectedColor: AppTheme.accent,
+                      labelStyle: TextStyle(
+                        color:
+                            _unitOverrides[index] == unit ? Colors.white : null,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      onSelected: (_) => Navigator.of(ctx).pop(unit),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (chosen == null) return;
+    setState(() {
+      if (chosen.isEmpty) {
+        _unitOverrides.remove(index);
+      } else {
+        _unitOverrides[index] = chosen;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -42,15 +135,17 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final baseServings = recipe.servings > 0 ? recipe.servings : 1;
     final scaleFactor = _servings / baseServings;
 
-    final formattedIngredients = recipe.ingredients
-        .map(
-          (ing) => ing.format(
-            languageCode: state.localeCode,
-            useMetric: state.useMetric,
-            scaleFactor: scaleFactor,
-          ),
-        )
-        .toList();
+    final formattedIngredients = List<String>.generate(
+      recipe.ingredients.length,
+      (i) => recipe.ingredients[i].format(
+        languageCode: state.localeCode,
+        useMetric: state.useMetric,
+        scaleFactor: scaleFactor,
+        unitOverride: _unitOverrides[i],
+      ),
+    );
+
+    final nutrition = recipe.nutrition;
 
     return Scaffold(
       body: CustomScrollView(
@@ -124,7 +219,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title & description
                   Text(
                     recipe.title.forLocale(state.localeCode),
                     style: const TextStyle(
@@ -147,7 +241,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  // Tags
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -155,6 +248,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                       _PillBadge(
                         label: s.t('cat_${recipe.category}'),
                         color: AppTheme.primary,
+                      ),
+                      _PillBadge(
+                        label: s.t('cuisine_${recipe.cuisine}'),
+                        color: Colors.deepOrange,
                       ),
                       _PillBadge(
                         label: s.t('diff_${recipe.difficulty}'),
@@ -193,6 +290,12 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                             value: '${recipe.totalTimeMinutes} ${s.t('min')}',
                             icon: Icons.schedule_rounded,
                           ),
+                          if (nutrition != null && nutrition.calories > 0)
+                            _StatTile(
+                              label: s.t('kcal'),
+                              value: '${nutrition.calories}',
+                              icon: Icons.bolt_rounded,
+                            ),
                         ],
                       ),
                     ),
@@ -211,6 +314,19 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                       ),
                     ),
                   ],
+                  // Nutrition Card (Per Serving / Full Recipe)
+                  if (nutrition != null && nutrition.hasData) ...[
+                    const SizedBox(height: 22),
+                    _NutritionCard(
+                      nutrition: _showFullRecipeNutrition
+                          ? nutrition.scaled(_servings.toDouble())
+                          : nutrition,
+                      showFull: _showFullRecipeNutrition,
+                      onToggleMode: (full) {
+                        setState(() => _showFullRecipeNutrition = full);
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 22),
                   // Ingredients Header + Unit Toggle + Servings
                   Row(
@@ -226,11 +342,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                       SegmentedButton<bool>(
                         showSelectedIcon: false,
                         segments: [
-                          ButtonSegment(value: true, label: Text(s.t('metric'))),
+                          ButtonSegment(
+                              value: true, label: Text(s.t('metric'))),
                           ButtonSegment(value: false, label: Text(s.t('us'))),
                         ],
                         selected: {state.useMetric},
                         onSelectionChanged: (sel) {
+                          setState(() => _unitOverrides.clear());
                           state.setUseMetric(sel.first);
                         },
                       ),
@@ -271,15 +389,36 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    s.t('tap_to_convert'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.55),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Card(
                     child: Column(
                       children: [
                         for (var i = 0; i < formattedIngredients.length; i++)
-                          CheckboxListTile(
-                            value: _checkedIngredients.contains(i),
-                            activeColor: AppTheme.primary,
-                            controlAffinity: ListTileControlAffinity.leading,
+                          ListTile(
+                            leading: Checkbox(
+                              value: _checkedIngredients.contains(i),
+                              activeColor: AppTheme.primary,
+                              onChanged: (checked) {
+                                setState(() {
+                                  if (checked == true) {
+                                    _checkedIngredients.add(i);
+                                  } else {
+                                    _checkedIngredients.remove(i);
+                                  }
+                                });
+                              },
+                            ),
                             title: Text(
                               formattedIngredients[i],
                               style: TextStyle(
@@ -288,15 +427,36 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                     : null,
                               ),
                             ),
-                            onChanged: (checked) {
-                              setState(() {
-                                if (checked == true) {
-                                  _checkedIngredients.add(i);
-                                } else {
-                                  _checkedIngredients.remove(i);
-                                }
-                              });
-                            },
+                            trailing: _hasConvertibleUnit(
+                              recipe.ingredients[i],
+                              state.useMetric,
+                              scaleFactor,
+                            )
+                                ? IconButton(
+                                    tooltip: s.t('convert_unit'),
+                                    icon: Icon(
+                                      Icons.swap_horiz_rounded,
+                                      size: 20,
+                                      color: _unitOverrides.containsKey(i)
+                                          ? AppTheme.accent
+                                          : Colors.grey,
+                                    ),
+                                    onPressed: () => _showUnitConverterSheet(
+                                      context,
+                                      i,
+                                      recipe.ingredients[i],
+                                      state.useMetric,
+                                      scaleFactor,
+                                    ),
+                                  )
+                                : null,
+                            onTap: () => _showUnitConverterSheet(
+                              context,
+                              i,
+                              recipe.ingredients[i],
+                              state.useMetric,
+                              scaleFactor,
+                            ),
                           ),
                       ],
                     ),
@@ -323,7 +483,6 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  // Steps preview
                   Text(
                     s.t('steps'),
                     style: const TextStyle(
@@ -358,6 +517,20 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    if (recipe.steps[i].title != null &&
+                                        recipe.steps[i].title!
+                                            .forLocale(state.localeCode)
+                                            .isNotEmpty) ...[
+                                      Text(
+                                        recipe.steps[i].title!
+                                            .forLocale(state.localeCode),
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                    ],
                                     Text(
                                       recipe.steps[i].instruction
                                           .forLocale(state.localeCode),
@@ -423,6 +596,247 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       ),
     );
   }
+
+  bool _hasConvertibleUnit(
+    RecipeIngredient ingredient,
+    bool useMetric,
+    double scaleFactor,
+  ) {
+    final qty = ingredient.resolveQuantity(
+      useMetric: useMetric,
+      scaleFactor: scaleFactor,
+    );
+    if (qty == null || qty.unit.isEmpty) return false;
+    return UnitConverter.compatibleUnits(qty.unit).isNotEmpty;
+  }
+
+  String _formatConvertedChip(
+    RecipeIngredient ingredient,
+    bool useMetric,
+    double scaleFactor,
+    String targetUnit,
+  ) {
+    final qty = ingredient.resolveQuantity(
+      useMetric: useMetric,
+      scaleFactor: scaleFactor,
+      unitOverride: targetUnit,
+    );
+    if (qty == null) return targetUnit;
+    final useFractions = !useMetric ||
+        targetUnit == 'cup' ||
+        targetUnit == 'tbsp' ||
+        targetUnit == 'tsp';
+    return '${UnitConverter.formatAmount(qty.amount, useFractions: useFractions)} ${qty.unit}';
+  }
+}
+
+class _NutritionCard extends StatelessWidget {
+  final NutritionInfo nutrition;
+  final bool showFull;
+  final ValueChanged<bool> onToggleMode;
+
+  const _NutritionCard({
+    required this.nutrition,
+    required this.showFull,
+    required this.onToggleMode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final totalMacros =
+        nutrition.proteinG + nutrition.carbsG + nutrition.fatG;
+    final denom = totalMacros > 0 ? totalMacros : 1.0;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  s.t('nutrition'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(
+                        s.t('per_serving'),
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(
+                        s.t('full_recipe'),
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+                  ],
+                  selected: {showFull},
+                  onSelectionChanged: (sel) => onToggleMode(sel.first),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        '${nutrition.calories}',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                      Text(
+                        s.t('kcal'),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    children: [
+                      _MacroBar(
+                        label: s.t('protein'),
+                        grams: nutrition.proteinG,
+                        fraction: nutrition.proteinG / denom,
+                        color: AppTheme.accent,
+                      ),
+                      const SizedBox(height: 8),
+                      _MacroBar(
+                        label: s.t('carbs'),
+                        grams: nutrition.carbsG,
+                        fraction: nutrition.carbsG / denom,
+                        color: Colors.amber.shade700,
+                      ),
+                      const SizedBox(height: 8),
+                      _MacroBar(
+                        label: s.t('fat'),
+                        grams: nutrition.fatG,
+                        fraction: nutrition.fatG / denom,
+                        color: AppTheme.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (nutrition.fiberG > 0 || nutrition.sugarG > 0) ...[
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Text(
+                    '${s.t('fiber')}: ${_fmtG(nutrition.fiberG)}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '${s.t('sugar')}: ${_fmtG(nutrition.sugarG)}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _fmtG(double value) {
+    final v = value == value.roundToDouble()
+        ? value.round().toString()
+        : value.toStringAsFixed(1);
+    return '${v}g';
+  }
+}
+
+class _MacroBar extends StatelessWidget {
+  final String label;
+  final double grams;
+  final double fraction;
+  final Color color;
+
+  const _MacroBar({
+    required this.label,
+    required this.grams,
+    required this.fraction,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final valueText = grams == grams.roundToDouble()
+        ? '${grams.round()}g'
+        : '${grams.toStringAsFixed(1)}g';
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            Text(
+              valueText,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: fraction.clamp(0.0, 1.0),
+            minHeight: 6,
+            color: color,
+            backgroundColor: color.withValues(alpha: 0.14),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _PillBadge extends StatelessWidget {
@@ -471,12 +885,12 @@ class _StatTile extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           value,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
         ),
         Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 11,
             color: Theme.of(context)
                 .colorScheme
                 .onSurface
