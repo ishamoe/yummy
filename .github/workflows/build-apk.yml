@@ -62,6 +62,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Generate app launcher icons
+        run: dart run flutter_launcher_icons
+
       - name: Run unit tests
         run: flutter test
 
