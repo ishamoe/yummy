@@ -59,6 +59,74 @@ jobs:
             sed -i 's/android:label="yummy"/android:label="Yummy"/g' "$MANIFEST"
           fi
 
+      - name: Configure Firebase (google-services.json & Gradle plugin)
+        run: |
+          if [ -f "google-services.json" ]; then
+            echo "Found google-services.json - connecting Firebase..."
+            cp google-services.json android/app/google-services.json
+
+            python3 - <<'PYEOF'
+          from pathlib import Path
+
+          # 1. Declare google-services plugin in android/settings.gradle.kts
+          settings_kts = Path("android/settings.gradle.kts")
+          if settings_kts.exists():
+              text = settings_kts.read_text()
+              if "com.google.gms.google-services" not in text:
+                  target = 'id("dev.flutter.flutter-plugin-loader")'
+                  idx = text.find(target)
+                  if idx != -1:
+                      line_end = text.find("\n", idx)
+                      insert = '\n    id("com.google.gms.google-services") version "4.4.2" apply false'
+                      text = text[:line_end] + insert + text[line_end:]
+                      settings_kts.write_text(text)
+              print("Updated settings.gradle.kts OK")
+
+          # 2. Apply google-services plugin in android/app/build.gradle.kts
+          app_kts = Path("android/app/build.gradle.kts")
+          if app_kts.exists():
+              text = app_kts.read_text()
+              if "com.google.gms.google-services" not in text:
+                  target = 'id("com.android.application")'
+                  idx = text.find(target)
+                  if idx != -1:
+                      line_end = text.find("\n", idx)
+                      insert = '\n    id("com.google.gms.google-services")'
+                      text = text[:line_end] + insert + text[line_end:]
+                      app_kts.write_text(text)
+              print("Updated app/build.gradle.kts OK")
+
+          # Groovy fallback if older Gradle template is ever used
+          settings_g = Path("android/settings.gradle")
+          if settings_g.exists():
+              text = settings_g.read_text()
+              if "com.google.gms.google-services" not in text:
+                  text = text.replace(
+                      'id "dev.flutter.flutter-plugin-loader"',
+                      'id "dev.flutter.flutter-plugin-loader" version "1.0.0"\n    id "com.google.gms.google-services" version "4.4.2" apply false',
+                      1,
+                  ) if 'id "dev.flutter.flutter-plugin-loader" version' not in text else text.replace(
+                      'id "dev.flutter.flutter-plugin-loader" version "1.0.0"',
+                      'id "dev.flutter.flutter-plugin-loader" version "1.0.0"\n    id "com.google.gms.google-services" version "4.4.2" apply false',
+                      1,
+                  )
+                  settings_g.write_text(text)
+
+          app_g = Path("android/app/build.gradle")
+          if app_g.exists():
+              text = app_g.read_text()
+              if "com.google.gms.google-services" not in text:
+                  text = text.replace(
+                      'id "com.android.application"',
+                      'id "com.android.application"\n    id "com.google.gms.google-services"',
+                      1,
+                  )
+                  app_g.write_text(text)
+          PYEOF
+          else
+            echo "No google-services.json found - building in DEMO mode."
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
